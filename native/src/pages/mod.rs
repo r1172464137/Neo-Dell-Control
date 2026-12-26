@@ -1,3 +1,4 @@
+mod battery;
 mod fans;
 mod home;
 
@@ -100,6 +101,9 @@ fn navigation(store: Store) -> View {
 }
 
 fn content(store: Store, page: Page) -> View {
+    if page == Page::Battery {
+        return battery::page(store);
+    }
     if page == Page::Fans {
         return fans::page(store);
     }
