@@ -1,30 +1,33 @@
-//! Runs the Rust application directly on the machine's native backend.
-
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 #[cfg(target_os = "linux")]
 use nsh_platform_linux as platform;
-#[cfg(target_os = "macos")]
-use nsh_platform_macos as platform;
 #[cfg(target_os = "windows")]
 use nsh_platform_windows as platform;
 
-#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+use nsh_app_neo_dell_control::App;
+use nsh_core::desktop::MainWindowOptions;
+
 fn main() -> impl std::process::Termination {
     env_logger::init();
+    let project: serde_json::Value = serde_json::from_str(include_str!("../nsh.json")).unwrap();
+    let window = MainWindowOptions::from_json(&project["window"]).unwrap();
+    let tokens = nsh_base::tokens_of(Some(include_str!("../theme.json"))).unwrap();
+    let app_id = project["id"].as_str().unwrap();
+    let root = platform::Root::of::<App>()
+        .tokens(tokens)
+        .app_id(app_id)
+        .main_window(window);
     platform::run_app(
-        platform::AppSource::Rust(platform::Root::of::<nsh_app_neo_dell_control::App>()),
+        platform::AppSource::Rust(root),
         platform::AppOptions {
-            title: "Neo Dell Control".to_owned(),
-            #[cfg(any(target_os = "linux", target_os = "windows"))]
-            app_id: "com.example.neodellcontrol".to_owned(),
-            size: (480, 640),
+            title: project["name"].as_str().unwrap().to_owned(),
+            app_id: app_id.to_owned(),
+            size: (1024, 680),
+            single_instance: !std::env::args_os().any(|arg| arg == "--demo"),
+            login_item: true,
+            notifications: true,
             ..Default::default()
         },
     )
 }
-
-#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
-compile_error!(
-    "Run this binary on macOS, Windows or Linux; use the TSX entry with nsh run for iOS and Android."
-);

@@ -1,8 +1,28 @@
 {
   "name": "Neo Dell Control",
-  "id": "com.example.neodellcontrol",
-  "version": "1.0.0",
+  "id": "io.github.r1172464137.neodellcontrol",
+  "version": "0.1.0",
   "build": 1,
   "rust": ".",
-  "root": "App"
+  "root": "App",
+  "theme": "theme.json",
+  "appearance": "system",
+  "singleInstance": true,
+  "window": {
+    "title": "Neo Dell Control",
+    "defaultSize": {
+      "width": 1024,
+      "height": 680
+    },
+    "minSize": {
+      "width": 800,
+      "height": 560
+    },
+    "titleBar": {
+      "style": "hidden",
+      "height": 36
+    },
+    "backdrop": "popover",
+    "restoreBounds": true
+  }
 }
