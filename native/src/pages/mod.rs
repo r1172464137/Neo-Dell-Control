@@ -1,6 +1,7 @@
 mod battery;
 mod fans;
 mod home;
+mod profiles;
 
 use crate::{
     store::{Page, Store},
@@ -101,6 +102,9 @@ fn navigation(store: Store) -> View {
 }
 
 fn content(store: Store, page: Page) -> View {
+    if page == Page::Profiles {
+        return profiles::page(store);
+    }
     if page == Page::Battery {
         return battery::page(store);
     }

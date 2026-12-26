@@ -28,6 +28,7 @@ pub struct Preferences {
     pub plugged: String,
     pub unplugged: String,
     pub auto_switch: bool,
+    pub assigned_layout: Option<Layout>,
 }
 
 impl Default for Preferences {
@@ -44,6 +45,7 @@ impl Default for Preferences {
             plugged: String::new(),
             unplugged: String::new(),
             auto_switch: false,
+            assigned_layout: None,
         }
     }
 }
@@ -56,18 +58,54 @@ impl Preferences {
     }
 
     pub fn save_profile(&mut self, profile: Profile) {
-        self.remove(&profile.name);
+        if let Some(existing) = self
+            .profiles
+            .iter_mut()
+            .find(|p| p.layout == profile.layout && p.name == profile.name)
+        {
+            if self.assigned_layout.as_ref() == Some(&profile.layout)
+                && (self.plugged == profile.name || self.unplugged == profile.name)
+            {
+                self.auto_switch = false;
+            }
+            *existing = profile;
+            return;
+        }
         self.profiles.push(profile);
     }
 
-    pub fn remove(&mut self, name: &str) {
-        self.profiles.retain(|p| p.name != name);
-        if self.plugged == name || self.unplugged == name {
-            self.auto_switch = false;
+    pub fn remove(&mut self, name: &str, layout: &Layout) {
+        self.profiles
+            .retain(|p| p.name != name || p.layout != *layout);
+        if self.assigned_layout.as_ref() != Some(layout) {
+            return;
+        }
+        for assignment in [&mut self.plugged, &mut self.unplugged] {
+            if assignment == name {
+                self.auto_switch = false;
+                assignment.clear();
+            }
         }
     }
 
+    pub fn assign(&mut self, ac: bool, layout: Layout, name: &str) {
+        self.auto_switch = false;
+        if self.assigned_layout.as_ref() != Some(&layout) {
+            self.plugged.clear();
+            self.unplugged.clear();
+            self.assigned_layout = Some(layout);
+        }
+        let assignment = match ac {
+            true => &mut self.plugged,
+            false => &mut self.unplugged,
+        };
+        name.clone_into(assignment);
+    }
+
     pub fn assigned(&self, ac: bool, layout: &Layout) -> Option<&Profile> {
+        if self.assigned_layout.as_ref() != Some(layout) {
+            return None;
+        }
         let name = match ac {
             true => &self.plugged,
             false => &self.unplugged,
@@ -135,6 +173,31 @@ impl SourceTracker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn assignments_do_not_follow_a_name_across_bios_revisions() {
+        let mut prefs = Preferences::default();
+        let a = crate::demo::layout();
+        let b = Layout {
+            bios: "different".into(),
+            ..a.clone()
+        };
+        for layout in [&a, &b] {
+            prefs.save_profile(Profile {
+                name: "Desk".into(),
+                plan: Plan::new(layout, true),
+                layout: layout.clone(),
+                thermal: None,
+            });
+        }
+        prefs.assign(true, a.clone(), "Desk");
+        prefs.auto_switch = true;
+        assert!(prefs.assigned(true, &b).is_none());
+        prefs.remove("Desk", &b);
+        assert!(prefs.auto_switch && prefs.assigned(true, &a).is_some());
+        prefs.remove("Desk", &a);
+        assert!(!prefs.auto_switch && prefs.plugged.is_empty());
+    }
 
     #[test]
     fn baseline_and_reconnect_do_not_trigger_a_profile() {
