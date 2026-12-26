@@ -11,6 +11,7 @@ path = "src/main.rs"
 [workspace]
 
 [dependencies]
+async-channel = "2"
 nsh-core = "=0.10.0"
 nsh-base = { version = "=0.10.0", default-features = false, features = ["plot"] }
 serde = { version = "1", features = ["derive"] }

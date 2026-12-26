@@ -1,3 +1,4 @@
+pub mod chart;
 mod icons;
 
 pub use icons::{Icon, icon};
@@ -38,6 +39,33 @@ pub fn pane() -> View {
 
 pub fn group() -> View {
     pane().p(px(18.0)).gap(px(14.0)).flex_shrink_0()
+}
+
+pub fn page(title: &'static str, actions: impl IntoElement, content: impl IntoElement) -> View {
+    view()
+        .flex_1()
+        .min_h(px(0.0))
+        .child(
+            row()
+                .h(px(64.0))
+                .px(px(22.0))
+                .justify_between()
+                .child(
+                    text(title)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(25.0)),
+                )
+                .child(actions),
+        )
+        .child(
+            scroll()
+                .flex_1()
+                .child(view().px(px(20.0)).pb(px(22.0)).child(content)),
+        )
+}
+
+pub fn stack() -> View {
+    view().gap(px(12.0))
 }
 
 pub fn heading(title: impl IntoReactive<SharedString>) -> Text {
@@ -305,7 +333,9 @@ pub fn segments<T: Copy + PartialEq + 'static>(
         .rounded(px(6.0))
         .bg(|| theme().muted)
         .indicator_style(|s| {
-            s.rounded(px(4.0))
+            s.top(px(3.0))
+                .bottom(px(3.0))
+                .rounded(px(4.0))
                 .bg(|| theme().secondary)
                 .border_1()
                 .border_color(|| theme().border)
