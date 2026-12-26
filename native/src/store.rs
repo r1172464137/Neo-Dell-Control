@@ -63,10 +63,12 @@ pub struct Store {
     pub runtime: Signal<Option<u32>>,
     pub limits: Signal<Option<Limits>>,
     pub attributes: Signal<Attributes>,
+    pub unlocked: Signal<bool>,
     pub tag: Signal<String>,
     pub diagnostics: Signal<String>,
     pub message: Signal<String>,
     pub busy: Signal<bool>,
+    pub confirming: Signal<bool>,
     pending: Signal<usize>,
     pub fixed: Signal<Plan>,
     pub curves: Signal<Plan>,
@@ -84,6 +86,7 @@ struct LocalState {
     path: Option<PathBuf>,
     monitor: Monitor,
     source: SourceTracker,
+    alerts: crate::desktop::Alerts,
     start: Instant,
     demo: bool,
 }
@@ -146,6 +149,7 @@ impl Store {
             settings,
             monitor: Monitor::default(),
             source: SourceTracker::default(),
+            alerts: Default::default(),
             start: Instant::now(),
             demo,
         });
@@ -167,10 +171,12 @@ impl Store {
             runtime: signal(None),
             limits: signal(None),
             attributes: signal(Attributes::new()),
+            unlocked: signal(false),
             tag: signal(String::new()),
             diagnostics: signal(String::new()),
             message: signal(startup_error),
             busy: signal(false),
+            confirming: signal(false),
             pending: signal(0),
             fixed,
             curves,
@@ -182,7 +188,19 @@ impl Store {
             requests: stored(send),
             state,
         };
-        std::thread::spawn(move || platform::run(demo, receive, reply));
+        let (done, finished) = async_channel::bounded(1);
+        std::thread::spawn(move || {
+            platform::run(demo, receive, reply);
+            let _ = done.send_blocking(());
+        });
+        let shutdown = store.requests.with(|tx| tx.clone());
+        nsh_core::element::desktop::on_app_quit(move || {
+            let _ = shutdown.send(Command::Exit);
+            let finished = finished.clone();
+            async move {
+                let _ = finished.recv().await;
+            }
+        });
         spawn(async move {
             while let Ok(reply) = answers.recv().await {
                 batch(|| store.receive(reply));
@@ -209,6 +227,7 @@ impl Store {
         self.page.set(page);
         self.expanded.set(false);
         self.message.set(String::new());
+        self.tag.set(String::new());
         match page {
             Page::Battery if self.frame.with(Frame::idle) => self.send(Command::Charge(None)),
             Page::Advanced => self.send(Command::Attributes(None)),
@@ -218,6 +237,10 @@ impl Store {
 
     fn update_layout(self, layout: &Layout) {
         self.bank.set(0);
+        self.unlocked.set(false);
+        self.attributes.set(Attributes::new());
+        self.limits.set(None);
+        self.diagnostics.set(String::new());
         self.selected_profile.set(String::new());
         self.thermal.set(None);
         self.curve_mode.set(false);
@@ -284,7 +307,12 @@ impl Store {
         match reply {
             Reply::Frame(frame) => self.observe(*frame),
             Reply::Charge(limits) => self.limits.set(limits),
-            Reply::Attributes(items) => self.attributes.set(items),
+            Reply::Attributes(items) => {
+                if items.is_empty() {
+                    self.unlocked.set(false);
+                }
+                self.attributes.set(items);
+            }
             Reply::Tag(tag) => self.tag.set(tag),
             Reply::Diagnostics(report) => self.diagnostics.set(report),
             Reply::Error(message) => self.message.set(message),
@@ -356,10 +384,16 @@ impl Store {
         {
             self.message.set(frame.session.message.clone());
         }
+        let prefs = self.prefs.get_untracked();
+        if !self.demo {
+            self.state
+                .with(|state| state.alerts.observe(now, &prefs, &frame, switched));
+        }
         self.frame.set(frame);
         if let Some(ac) = switched {
-            let prefs = self.prefs.get_untracked();
             if prefs.auto_switch
+                && !self.confirming.get_untracked()
+                && !self.busy.get_untracked()
                 && let Some(profile) = prefs.assigned(ac, &self.layout.get_untracked())
             {
                 self.apply(profile.clone());

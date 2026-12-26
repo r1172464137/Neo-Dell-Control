@@ -170,6 +170,7 @@ impl Demo {
                         }
                     }
                     self.frame.session.active = true;
+                    self.frame.session.full = guard.plan.fixed_max(&self.frame.layout);
                     self.frame.session.remaining = guard.remaining(now);
                 }
                 Err(message) => {

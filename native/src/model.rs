@@ -54,6 +54,7 @@ pub struct Device {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Session {
     pub active: bool,
+    pub full: bool,
     pub remaining: Option<u32>,
     pub restore_failed: bool,
     pub message: String,

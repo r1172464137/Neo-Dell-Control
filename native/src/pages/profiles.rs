@@ -39,6 +39,7 @@ fn save(store: Store) -> View {
         };
         if exists {
             ui::confirm(
+                store,
                 "覆盖同名方案？",
                 "若此方案已分配给电源，需重新开启自动切换。",
                 write,
@@ -150,6 +151,7 @@ fn entry(store: Store, name: String) -> View {
             let name = name.with(|s| s.clone());
             let layout = store.layout.get();
             ui::confirm(
+                store,
                 "删除方案？",
                 format!("将移除「{name}」及其电源分配。"),
                 move || {
@@ -207,6 +209,7 @@ fn automatic(store: Store) -> View {
             return;
         }
         ui::confirm(
+            store,
             "开启自动切换？",
             "插拔电源后将自动应用对应方案，可能开始或替换手动风扇控制，并更改 BIOS 散热模式。",
             move || store.change(|p| p.auto_switch = true),

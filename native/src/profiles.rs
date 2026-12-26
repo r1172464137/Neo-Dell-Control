@@ -23,6 +23,7 @@ pub struct Preferences {
     pub notify_ac: bool,
     pub notify_temp: bool,
     pub alert_c: u8,
+    pub alert_seconds: u32,
     pub period: u32,
     pub profiles: Vec<Profile>,
     pub plugged: String,
@@ -40,6 +41,7 @@ impl Default for Preferences {
             notify_ac: false,
             notify_temp: false,
             alert_c: 85,
+            alert_seconds: 10,
             period: 120,
             profiles: Vec::new(),
             plugged: String::new(),
@@ -136,6 +138,8 @@ impl Settings {
         if !matches!(preferences.period, 60 | 120 | 300 | 600) {
             preferences.period = 120;
         }
+        preferences.alert_c = preferences.alert_c.clamp(1, 88);
+        preferences.alert_seconds = preferences.alert_seconds.clamp(1, 3600);
         Ok(settings)
     }
 

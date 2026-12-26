@@ -506,7 +506,7 @@ pub fn apply(store: Store, plan: Plan, mode: Option<Thermal>) {
     if mode.is_some() {
         details.push_str("散热模式会保存在 BIOS 中。");
     }
-    ui::confirm("应用风扇设置？", details, submit);
+    ui::confirm(store, "应用风扇设置？", details, submit);
 }
 
 fn controls(store: Store, layout: Layout) -> View {

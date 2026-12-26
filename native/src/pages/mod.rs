@@ -1,7 +1,10 @@
+mod advanced;
 mod battery;
+mod device;
 mod fans;
 mod home;
 mod profiles;
+mod settings;
 
 use crate::{
     store::{Page, Store},
@@ -102,37 +105,15 @@ fn navigation(store: Store) -> View {
 }
 
 fn content(store: Store, page: Page) -> View {
-    if page == Page::Profiles {
-        return profiles::page(store);
+    match page {
+        Page::Home => home::home(store),
+        Page::Fans => fans::page(store),
+        Page::Battery => battery::page(store),
+        Page::Profiles => profiles::page(store),
+        Page::Settings => settings::page(store),
+        Page::Device => device::page(store),
+        Page::Advanced => advanced::page(store),
     }
-    if page == Page::Battery {
-        return battery::page(store);
-    }
-    if page == Page::Fans {
-        return fans::page(store);
-    }
-    if page == Page::Home {
-        return home::home(store);
-    }
-    view()
-        .flex_1()
-        .p_5()
-        .gap_4()
-        .child(ui::heading(page.label()))
-        .child(ui::field(
-            "外观",
-            ui::segments(
-                &[("system", "跟随系统"), ("light", "浅色"), ("dark", "深色")],
-                move || {
-                    store.prefs.with(|p| match p.appearance.as_str() {
-                        "light" => "light",
-                        "dark" => "dark",
-                        _ => "system",
-                    })
-                },
-                move |choice| store.change(|p| p.appearance = choice.to_string()),
-            ),
-        ))
 }
 
 pub fn shell(store: Store) -> View {

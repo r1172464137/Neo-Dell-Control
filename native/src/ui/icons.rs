@@ -26,7 +26,7 @@ pub enum Icon {
 }
 
 impl Icon {
-    fn drawing(self) -> &'static str {
+    pub(crate) fn drawing(self) -> &'static str {
         match self {
             Self::Logo => {
                 r#"<g fill="currentColor" stroke="none"><path d="M11.8 11.5Q12.3 7 8.6 2.8C16 -1 19.2 7.3 13.1 11.5Z"/><path d="M12.5 11.8Q17 12.3 21.2 8.6C25 16 16.7 19.2 12.5 13.1Z"/><path d="M12.2 12.5Q11.7 17 15.4 21.2C8 25 4.8 16.7 10.9 12.5Z"/><path d="M11.5 12.2Q7 11.7 2.8 15.4C-1 8 7.3 4.8 11.5 10.9Z"/></g>"#

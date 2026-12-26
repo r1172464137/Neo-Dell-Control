@@ -351,17 +351,21 @@ pub fn segments<T: Copy + PartialEq + 'static>(
 }
 
 pub fn confirm(
+    store: crate::store::Store,
     title: impl Into<SharedString>,
     details: impl Into<SharedString>,
     proceed: impl FnOnce() + 'static,
 ) {
+    store.confirming.set(true);
     let dialog = alert_dialog()
         .title(title)
         .description(details)
         .cancel("cancel", "取消")
         .action("apply", "确认");
     spawn(async move {
-        if matches!(dialog.show().await, Ok(reply) if reply.action.as_deref() == Some("apply")) {
+        let reply = dialog.show().await;
+        store.confirming.set(false);
+        if matches!(reply, Ok(reply) if reply.action.as_deref() == Some("apply")) {
             proceed();
         }
     });

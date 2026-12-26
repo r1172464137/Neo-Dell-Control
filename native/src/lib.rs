@@ -1,5 +1,6 @@
 pub mod battery;
 pub mod demo;
+mod desktop;
 pub mod fan;
 pub mod guard;
 pub mod model;
@@ -20,7 +21,11 @@ fn native(registry: &mut Registry) {
 
 #[component]
 pub fn App() -> impl IntoElement {
-    app_window()
-        .id("main")
-        .content(|| pages::shell(Store::new()))
+    let mut attributes = nsh_core::desktop::WindowAttributes::default();
+    attributes.close_on_press = Some(false);
+    app_window().id("main").attributes(attributes).content(|| {
+        let store = Store::new();
+        desktop::attach(store);
+        pages::shell(store)
+    })
 }

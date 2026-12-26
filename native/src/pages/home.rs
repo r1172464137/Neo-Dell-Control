@@ -179,7 +179,12 @@ fn computer(store: Store) -> View {
             move |key| {
                 let mode = Thermal::parse(key).unwrap();
                 if store.frame.with(|f| f.thermal != Some(mode)) {
-                    store.send(Command::Thermal(mode));
+                    ui::confirm(
+                        store,
+                        "更改散热模式？",
+                        format!("「{}」会保存在 BIOS 中。", mode.name()),
+                        move || store.send(Command::Thermal(mode)),
+                    );
                 }
             },
         )

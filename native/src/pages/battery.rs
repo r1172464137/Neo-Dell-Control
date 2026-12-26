@@ -148,6 +148,7 @@ fn charge_editor(store: Store, limits: Limits) -> View {
         .on_press(move || {
             let target = mode.get().unwrap();
             ui::confirm(
+                store,
                 "更改充电设置？",
                 format!("{}。退出程序后仍会生效。", describe(target)),
                 move || store.send(Command::Charge(Some(target))),
