@@ -12,6 +12,8 @@ use linux::Hardware;
 mod windows;
 #[cfg(target_os = "windows")]
 use windows::Hardware;
+#[cfg(target_os = "windows")]
+pub use windows::session::guard_process;
 
 pub fn run(demo: bool, requests: Receiver<Command>, replies: async_channel::Sender<Reply>) {
     let mut handle: Box<dyn FnMut(Command) -> Result<Reply, String>> = match demo {

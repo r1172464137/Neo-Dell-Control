@@ -12,6 +12,13 @@ use nsh_app_neo_dell_control::{
 use nsh_core::desktop::MainWindowOptions;
 
 fn main() -> impl std::process::Termination {
+    #[cfg(target_os = "windows")]
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--guard")
+    {
+        std::process::exit(nsh_app_neo_dell_control::guard_process(is_demo()));
+    }
     env_logger::init();
     let project: serde_json::Value = serde_json::from_str(include_str!("../nsh.json")).unwrap();
     let window = MainWindowOptions::from_json(&project["window"]).unwrap();

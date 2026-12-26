@@ -5,6 +5,8 @@ pub mod fan;
 pub mod guard;
 pub mod model;
 mod platform;
+#[cfg(target_os = "windows")]
+pub use platform::guard_process;
 pub mod profiles;
 pub mod store;
 pub mod ui;
