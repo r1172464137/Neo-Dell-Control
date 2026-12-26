@@ -1,0 +1,8 @@
+{
+  "name": "Neo Dell Control",
+  "id": "com.example.neodellcontrol",
+  "version": "1.0.0",
+  "build": 1,
+  "rust": ".",
+  "root": "App"
+}
