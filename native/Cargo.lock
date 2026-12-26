@@ -1868,6 +1868,7 @@ name = "nsh-app-neo-dell-control"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "base64",
  "chrono",
  "env_logger",
  "image",
@@ -1877,6 +1878,7 @@ dependencies = [
  "nsh-platform-windows",
  "serde",
  "serde_json",
+ "sha2",
  "windows",
  "wmi",
  "zbus",

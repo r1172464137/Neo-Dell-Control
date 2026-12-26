@@ -428,7 +428,24 @@ pub fn page(store: Store) -> View {
                         )
                 })),
         )
-        .child(view().h(px(176.0)).child(chart::history(store, true)));
+        .child(view().h(px(176.0)).child(chart::history(store, true)))
+        .child(when(
+            move || store.frame.with(|f| f.rails.iter().any(Option::is_some)),
+            move || {
+                row().children(
+                    ["处理器核心", "非核心", "内存"]
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, label)| {
+                            ui::metric(label, move || {
+                                store.frame.with(|f| {
+                                    f.rails[i].map_or("—".into(), |watts| format!("{watts:.1} W"))
+                                })
+                            })
+                        }),
+                )
+            },
+        ));
     ui::page(
         "电源和电池",
         ui::hint(move || {

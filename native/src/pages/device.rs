@@ -124,6 +124,7 @@ pub fn page(store: Store) -> View {
             f.device.displays.join("\n")
         }))
         .child(detail(store, "主板", |f| f.device.board.clone()))
+        .child(detail(store, "系统 SKU", |f| f.device.sku.clone()))
         .child(detail(store, "BIOS", |f| f.layout.bios.clone()))
         .child(detail(store, "硬件接口", |f| f.device.driver.clone()));
     let actions = row().gap_3().child(ui::hint("Ctrl + 7")).child(

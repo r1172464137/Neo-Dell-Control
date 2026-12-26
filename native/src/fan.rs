@@ -193,7 +193,10 @@ impl Plan {
             })
             .collect();
         Self {
-            seconds: 300,
+            seconds: match cfg!(target_os = "windows") {
+                true => 0,
+                false => 30,
+            },
             targets,
         }
     }
@@ -288,7 +291,7 @@ impl Plan {
             }
         }
         serde_json::json!({
-            "seconds": self.seconds,
+            "seconds": self.seconds, "desktop": true,
             "level": level, "rpm": rpm, "curve": curve, "level_curve": level_curve,
         })
         .to_string()

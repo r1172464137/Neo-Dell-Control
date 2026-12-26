@@ -47,6 +47,7 @@ pub struct Device {
     pub memory_gib: Option<f64>,
     pub graphics: Vec<String>,
     pub board: String,
+    pub sku: String,
     pub driver: String,
     pub displays: Vec<String>,
 }
@@ -79,6 +80,7 @@ pub struct Frame {
     pub temps: BTreeMap<u8, u8>,
     pub gpu_c: Option<f64>,
     pub cpu_w: Option<f64>,
+    pub rails: [Option<f64>; 3],
     pub gpu_w: Option<f64>,
     pub ac: Option<bool>,
     pub adapter_w: Option<u16>,

@@ -1,5 +1,7 @@
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 
@@ -55,7 +57,7 @@ impl Monitor {
             .map(|b| {
                 format!(
                     "{model}|{}|{:.2}",
-                    b.pack_id,
+                    URL_SAFE_NO_PAD.encode(Sha256::digest(b.pack_id.as_bytes())),
                     b.design_wh.unwrap_or_default()
                 )
             })
