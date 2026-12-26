@@ -1,6 +1,12 @@
 //! The app's Rust UI: its root component, which `nsh run`, `nsh package`
 //! and `cargo run` mount.
 
+pub mod battery;
+pub mod demo;
+pub mod fan;
+pub mod guard;
+pub mod model;
+pub mod profiles;
 pub mod ui;
 
 use nsh_base::theme;
