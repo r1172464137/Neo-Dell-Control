@@ -16,11 +16,13 @@ pub struct Battery {
     pub watts: Option<f64>,
     pub volts: Option<f64>,
     pub cycles: Option<u32>,
+    pub relative_health: Option<f64>,
 }
 
 impl Battery {
     pub fn health(&self) -> Option<f64> {
-        Some((100.0 * self.full_wh? / self.design_wh?).min(100.0))
+        self.relative_health
+            .or_else(|| Some((100.0 * self.full_wh? / self.design_wh?).min(100.0)))
     }
 
     fn discharge(&self) -> Option<(f64, f64)> {

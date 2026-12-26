@@ -78,7 +78,7 @@ fn menu(store: Store) {
     }
     let mut items = vec![
         MenuItem::new("打开 Neo Dell Control").on_select(move || show(store)),
-        MenuItem::new(frame.session.status()).disabled(true),
+        MenuItem::new(frame.control_status()).disabled(true),
     ];
     if !frame.modes.is_empty() {
         let modes = frame.modes.iter().map(|&mode| {
@@ -122,6 +122,7 @@ fn menu(store: Store) {
 }
 
 pub fn attach(store: Store) {
+    on_key("ctrl+q", |_| quit());
     let window = current_window();
     window.on_focus_change(move |focus| {
         if !focus {

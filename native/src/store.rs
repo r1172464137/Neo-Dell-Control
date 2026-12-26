@@ -209,11 +209,14 @@ impl Store {
         set_timeout(Duration::ZERO, move || {
             let scheme = computed(move || prefs.with(|p| appearance(&p.appearance)));
             effect(move || set_color_scheme(scheme.get()));
-            store.send(Command::Poll);
+            store.send(Command::Poll { gpu: true });
         });
         set_interval(Duration::from_millis(750), move || {
             if store.pending.get_untracked() == 0 {
-                store.send(Command::Poll);
+                store.send(Command::Poll {
+                    gpu: !store.hidden.get_untracked()
+                        && matches!(store.page.get_untracked(), Page::Home | Page::Battery),
+                });
             }
         });
         let sender = store.requests.with(|s| s.clone());
@@ -277,7 +280,7 @@ impl Store {
     }
 
     pub fn send(self, command: Command) {
-        if !matches!(command, Command::Poll) {
+        if !matches!(command, Command::Poll { .. }) {
             self.message.set(String::new());
             self.busy.set(true);
         }

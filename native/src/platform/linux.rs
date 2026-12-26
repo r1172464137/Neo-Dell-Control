@@ -75,6 +75,7 @@ fn battery(path: &Path) -> Battery {
             .filter(|&v| v < i32::MAX as u32),
         full_wh: energy("full"),
         design_wh: energy("full_design"),
+        relative_health: None,
         now_wh: energy("now"),
     }
 }
@@ -358,7 +359,7 @@ impl Hardware {
         Ok(())
     }
 
-    fn poll(&mut self) {
+    fn poll(&mut self, gpu: bool) {
         power(&mut self.frame);
         sensors(&mut self.frame);
         self.frame.thermal = Thermal::parse(&read(PROFILE));
@@ -374,7 +375,8 @@ impl Hardware {
                 self.frame.cpu_w = Some((energy - previous) / 1e6 / (now - at).as_secs_f64());
             }
         }
-        if self.nvidia
+        if gpu
+            && self.nvidia
             && (self.frame.gpu_c.is_none() || self.frame.gpu_w.is_none())
             && let Ok(output) = process::Command::new("nvidia-smi")
                 .args([
@@ -391,12 +393,7 @@ impl Hardware {
             self.frame.gpu_c = self.frame.gpu_c.or_else(|| t.trim().parse().ok());
             self.frame.gpu_w = self.frame.gpu_w.or_else(|| w.trim().parse().ok());
         }
-        let dell = self
-            .frame
-            .device
-            .maker
-            .to_ascii_lowercase()
-            .starts_with("dell");
+        let dell = self.frame.dell();
         self.frame.device.driver = "Linux hwmon".into();
         if !dell && !Path::new("/dev/dell-fan").exists() {
             self.frame.unavailable = "未检测到受支持的 Dell 设备".into();
@@ -466,10 +463,10 @@ impl Hardware {
 
     pub fn handle(&mut self, command: Command) -> Result<Reply, String> {
         match command {
-            Command::Poll => self.poll(),
+            Command::Poll { gpu } => self.poll(gpu),
             Command::Probe => {
                 self.bus = None;
-                self.poll();
+                self.poll(false);
                 let tables: Tables = self.call("Probe", &())?;
                 let snapshot: Firmware = self.call("Firmware", &())?;
                 let mut layout = self.frame.layout.clone();
@@ -479,7 +476,7 @@ impl Hardware {
                     return Err("未读取到完整风扇档位或温度".into());
                 }
                 self.frame.layout = layout;
-                self.poll();
+                self.poll(false);
                 self.frame.temps.extend(snapshot.temperatures);
             }
             Command::Apply(layout, plan, mode) => {

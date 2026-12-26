@@ -75,6 +75,7 @@ pub fn frame() -> Frame {
             volts: Some(12.03),
             watts: Some(12.5),
             cycles: Some(42),
+            relative_health: None,
         }),
         thermal: Some(Thermal::Balanced),
         modes: Thermal::ALL.to_vec(),
@@ -184,7 +185,7 @@ impl Demo {
     pub fn handle(&mut self, request: Command) -> Result<Reply, String> {
         let now = Instant::now();
         match request {
-            Command::Poll | Command::Probe => {}
+            Command::Poll { .. } | Command::Probe => {}
             Command::Thermal(mode) => self.frame.thermal = Some(mode),
             Command::Apply(layout, plan, mode) => {
                 if *layout != self.frame.layout || !plan.valid_for(&layout) {

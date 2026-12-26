@@ -587,7 +587,9 @@ fn controls(store: Store, layout: Layout) -> View {
 pub fn page(store: Store) -> View {
     let restore = ui::action("交还 BIOS")
         .test_id("restore")
-        .disabled(move || store.busy.get() || store.frame.with(|f| f.idle() && f.fans.is_empty()))
+        .disabled(move || {
+            store.busy.get() || store.frame.with(|f| f.idle() && !f.layout.controllable())
+        })
         .on_press(move || store.send(Command::Restore));
     let body = dynamic(move || {
         let layout = store.layout.get();
@@ -609,7 +611,7 @@ pub fn page(store: Store) -> View {
         "风扇控制",
         row()
             .gap_4()
-            .child(text(move || store.frame.with(|f| f.session.status())).tabular_nums())
+            .child(text(move || store.frame.with(|f| f.control_status())).tabular_nums())
             .child(restore),
         body,
     )

@@ -1,10 +1,16 @@
 mod bios;
+mod gpu;
+mod meter;
+mod pack;
 mod port;
+mod sensors;
 pub(super) mod session;
 
+use crate::battery::Battery;
 use crate::model::{Command, Frame, Reply, Session};
 use bios::Bios;
 use port::{Gate, Port};
+use sensors::Sensor;
 use serde::Deserialize;
 use session::{Client, Request};
 use std::time::{Duration, Instant};
@@ -46,6 +52,12 @@ fn identity() -> Result<Frame, String> {
     frame.layout.bios = field(&cim, "Win32_BIOS", "SMBIOSBIOSVersion");
     frame.device.maker = computer.manufacturer.trim().into();
     frame.device.sku = computer.sku.unwrap_or_default().trim().to_ascii_uppercase();
+    if matches!(
+        frame.device.sku.as_str(),
+        "DEFAULT STRING" | "TO BE FILLED BY O.E.M."
+    ) {
+        frame.device.sku.clear();
+    }
     let mut kb = 0;
     frame.device.memory_gib = match unsafe { GetPhysicallyInstalledSystemMemory(&mut kb) } {
         Ok(()) if kb > 0 => Some(kb as f64 / 1048576.0),
@@ -57,7 +69,7 @@ fn identity() -> Result<Frame, String> {
 }
 
 fn authorize(frame: &Frame) -> Result<(), String> {
-    if !frame.device.maker.to_ascii_lowercase().starts_with("dell") {
+    if !frame.dell() {
         return Err("未检测到 Dell 设备".into());
     }
     if !unsafe { IsUserAnAdmin() }.as_bool() {
@@ -85,6 +97,11 @@ pub struct Hardware {
     next_profile: Instant,
     next_adapter: Instant,
     trace: String,
+    battery: Sensor<Option<(Battery, Option<bool>)>>,
+    cpu: Sensor<meter::Power>,
+    graphics: Option<Sensor<gpu::Sample>>,
+    gpu_state: &'static str,
+    power_source: &'static str,
 }
 
 impl Hardware {
@@ -93,15 +110,12 @@ impl Hardware {
             unavailable: message,
             ..Default::default()
         });
+        let mut graphics = None;
         if let Ok(cim) = WMIConnection::new() {
             frame.device.processor = field(&cim, "Win32_Processor", "Name");
             frame.device.board = field(&cim, "Win32_BaseBoard", "Product");
-            if let Ok(rows) = cim.exec_query("SELECT Name FROM Win32_VideoController") {
-                frame.device.graphics = rows
-                    .flatten()
-                    .filter_map(|r| String::try_from(r.get_property("Name").ok()?).ok())
-                    .collect();
-            }
+            graphics = gpu::Graphics::detect(&cim, &mut frame.device.graphics)
+                .map(|device| Sensor::start(device.interval(), move || device.monitor()));
         }
         let now = Instant::now();
         Self {
@@ -112,6 +126,11 @@ impl Hardware {
             next_profile: now,
             next_adapter: now,
             trace: String::new(),
+            battery: Sensor::start(Duration::from_millis(1350), pack::monitor),
+            cpu: Sensor::start(Duration::from_millis(950), meter::monitor),
+            power_source: "Sampling",
+            graphics,
+            gpu_state: "Sampling",
         }
     }
 
@@ -165,9 +184,25 @@ impl Hardware {
         }
     }
 
-    fn poll(&mut self) {
+    fn poll(&mut self, gpu: bool) {
         let now = Instant::now();
-        let (ac, _) = power_source();
+        let (source, _) = power_source();
+        let battery = self.battery.read().and_then(Option::as_ref);
+        self.frame.battery = battery.map(|(battery, _)| battery.clone());
+        let ac = source.or_else(|| battery.and_then(|(_, on_ac)| *on_ac));
+        let graphics = self
+            .graphics
+            .as_mut()
+            .filter(|_| gpu)
+            .and_then(Sensor::read);
+        self.frame.gpu_c = graphics.and_then(|g| g.celsius);
+        self.frame.gpu_w = graphics.and_then(|g| g.watts);
+        self.gpu_state = graphics.map_or("Idle", |g| g.state);
+        let cpu = self.cpu.read();
+        self.power_source = cpu.map_or("Sampling", |data| data.source);
+        let [pkg, cores, uncore, dram] = cpu.map(|s| s.watts).unwrap_or_default();
+        self.frame.cpu_w = pkg;
+        self.frame.rails = [cores, uncore, dram];
         if ac != self.frame.ac {
             self.next_adapter = now;
             self.frame.ac = ac;
@@ -222,7 +257,7 @@ impl Hardware {
 
     pub fn handle(&mut self, command: Command) -> Result<Reply, String> {
         match command {
-            Command::Poll => self.poll(),
+            Command::Poll { gpu } => self.poll(gpu),
             Command::Probe => {
                 if !self.frame.idle() {
                     return Err("请先恢复 BIOS 控制".into());
@@ -230,7 +265,7 @@ impl Hardware {
                 self.port = None;
                 self.next_poll = Instant::now();
                 self.next_profile = self.next_poll;
-                self.poll();
+                self.poll(false);
                 if !self.frame.unavailable.is_empty() {
                     return Err(self.frame.unavailable.clone());
                 }
@@ -300,13 +335,7 @@ impl Hardware {
                     .map_err(|e| e.to_string());
             }
             Command::ServiceTag => {
-                if !self
-                    .frame
-                    .device
-                    .maker
-                    .to_ascii_lowercase()
-                    .starts_with("dell")
-                {
+                if !self.frame.dell() {
                     return Err("没有可用的 Dell 服务标签".into());
                 }
                 let cim = WMIConnection::new().map_err(|e| e.to_string())?;
@@ -319,12 +348,17 @@ impl Hardware {
             Command::Diagnostics => {
                 let f = &self.frame;
                 return Ok(Reply::Diagnostics(format!(
-                    "{} · BIOS {}\n{}\n{}\n{}\nFan tables  {:?}\nSensors  {:?}\nFans  {:?}\n{}\n{}",
+                    "{} · BIOS {}\n{}\n{}\n{}\nCPU power  {}  {:?}\nGPU  {}  {:?} °C  {:?} W\nFan tables  {:?}\nSensors  {:?}\nFans  {:?}\n{}\n{}",
                     f.title(),
                     f.layout.bios,
                     f.device.driver,
                     f.unavailable,
-                    f.session.status(),
+                    f.control_status(),
+                    self.power_source,
+                    f.cpu_w,
+                    self.gpu_state,
+                    f.gpu_c,
+                    f.gpu_w,
                     f.layout.tables,
                     f.temps,
                     f.fans,

@@ -92,6 +92,17 @@ pub struct Frame {
 }
 
 impl Frame {
+    pub fn dell(&self) -> bool {
+        self.device.maker.to_ascii_lowercase().starts_with("dell")
+    }
+
+    pub fn control_status(&self) -> String {
+        if self.idle() && !self.layout.controllable() {
+            return "只读".into();
+        }
+        self.session.status()
+    }
+
     pub fn title(&self) -> String {
         let model = self.layout.model.trim();
         let lower = model.to_ascii_lowercase();
@@ -104,7 +115,7 @@ impl Frame {
         if model.is_empty() {
             return "本机".into();
         }
-        if self.device.maker.to_lowercase().starts_with("dell") && !lower.starts_with("dell") {
+        if self.dell() && !lower.starts_with("dell") {
             return format!("Dell {model}");
         }
         model.into()
@@ -170,7 +181,7 @@ pub struct SettingWrite {
 
 #[derive(Clone, Debug)]
 pub enum Command {
-    Poll,
+    Poll { gpu: bool },
     Probe,
     Thermal(Thermal),
     Apply(Box<Layout>, Plan, Option<Thermal>),

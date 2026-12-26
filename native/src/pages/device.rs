@@ -84,33 +84,47 @@ pub fn page(store: Store) -> View {
                         .truncate()
                         .flex_1(),
                 )
-                .child(ui::hint("服务标签"))
-                .child(
-                    ui::action(move || match masked() {
-                        true => "•••••••".into(),
-                        false => store.tag.get(),
-                    })
-                    .test_id("tag")
-                    .disabled(move || store.busy.get())
-                    .on_press(move || {
-                        if masked() {
-                            store.send(Command::ServiceTag);
-                            return;
-                        }
-                        store.tag.set(String::new());
-                    }),
-                )
-                .child(
-                    ui::icon_button(Icon::Copy, "复制服务标签")
-                        .disabled(masked)
-                        .on_press(move || {
-                            let _ = set_clipboard_text(store.tag.get());
-                        }),
-                ),
+                .child(when(
+                    move || store.frame.with(Frame::dell),
+                    move || {
+                        row()
+                            .gap_3()
+                            .child(ui::hint("服务标签"))
+                            .child(
+                                ui::action(move || match masked() {
+                                    true => "•••••••".into(),
+                                    false => store.tag.get(),
+                                })
+                                .test_id("tag")
+                                .disabled(move || store.busy.get())
+                                .on_press(move || {
+                                    if masked() {
+                                        store.send(Command::ServiceTag);
+                                        return;
+                                    }
+                                    store.tag.set(String::new());
+                                }),
+                            )
+                            .child(
+                                ui::icon_button(Icon::Copy, "复制服务标签")
+                                    .disabled(masked)
+                                    .on_press(move || {
+                                        let _ = set_clipboard_text(store.tag.get());
+                                    }),
+                            )
+                    },
+                )),
         )
         .child(ui::line())
         .child(detail(store, "制造商", |f| f.device.maker.clone()))
-        .child(detail(store, "机型", |f| f.layout.model.clone()))
+        .child(when(
+            move || {
+                store
+                    .frame
+                    .with(|f| f.title() != f.layout.model && !f.layout.model.is_empty())
+            },
+            move || detail(store, "机型", |f| f.layout.model.clone()),
+        ))
         .child(detail(store, "处理器", |f| f.device.processor.clone()))
         .child(detail(store, "内存", |f| {
             f.device
@@ -124,7 +138,10 @@ pub fn page(store: Store) -> View {
             f.device.displays.join("\n")
         }))
         .child(detail(store, "主板", |f| f.device.board.clone()))
-        .child(detail(store, "系统 SKU", |f| f.device.sku.clone()))
+        .child(when(
+            move || store.frame.with(|f| !f.device.sku.is_empty()),
+            move || detail(store, "系统 SKU", |f| f.device.sku.clone()),
+        ))
         .child(detail(store, "BIOS", |f| f.layout.bios.clone()))
         .child(detail(store, "硬件接口", |f| f.device.driver.clone()));
     let actions = row().gap_3().child(ui::hint("Ctrl + 7")).child(

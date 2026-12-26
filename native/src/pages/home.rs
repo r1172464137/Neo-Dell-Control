@@ -389,13 +389,18 @@ fn fans(store: Store) -> View {
                 ))
                 .child(view().flex_1())
                 .child(
-                    text(move || store.frame.with(|f| f.session.status()))
+                    text(move || store.frame.with(|f| f.control_status()))
                         .text_size(|| adjusted(16.0, 14.0))
                         .text_color(|| theme().foreground.opacity(0.86)),
                 )
                 .child(
                     ui::action("调整风扇")
                         .test_id("edit-fans")
+                        .disabled(move || {
+                            store
+                                .frame
+                                .with(|f| f.idle() && !f.dell() && f.fans.is_empty())
+                        })
                         .on_press(move || store.open(Page::Fans)),
                 ),
         )
